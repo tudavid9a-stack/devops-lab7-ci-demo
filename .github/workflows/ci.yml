@@ -1,0 +1,52 @@
+name: Lab 7 CI Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  maven-ci:
+    name: Build, Test & Package (Maven + JUnit 5)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml
+        run: docker compose -f docker-compose.yml config -q
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: sample-java-app/pom.xml
+
+      - name: Compile Java Project
+        working-directory: sample-java-app
+        run: mvn -B clean compile
+
+      - name: Run Unit Tests (JUnit 5)
+        working-directory: sample-java-app
+        run: mvn -B test
+
+      - name: Package JAR Artifact
+        working-directory: sample-java-app
+        run: mvn -B package -DskipTests
+
+      - name: Run Packaged JAR
+        working-directory: sample-java-app
+        run: java -jar target/ci-demo-1.0.0-SNAPSHOT.jar
+
+      - name: Upload Test Reports & JAR Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab7-ci-artifacts
+          path: |
+            sample-java-app/target/*.jar
+            sample-java-app/target/surefire-reports/
